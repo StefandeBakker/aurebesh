@@ -5,7 +5,7 @@ import { applyMarkdown, takeFenceLanguage } from './markdown';
 import { shortcutFor, shortcutLabel } from './shortcuts';
 import { DEFAULT_COLORS, SAFE_COLOR } from './colors';
 import { CELL_TOOLS, COMMANDS, DEFAULT_QUICKBAR, DEFAULT_TOOLBAR, TABLE_TOOLS } from './commands';
-import { cellBorder, columnWidth, currentTable, tableWidth } from './table';
+import { cellBorder, columnWidth, currentTable, tableAlign, tableWidth } from './table';
 import { Sidebar } from './sidebar';
 import type { PanelDef } from './sidebar';
 import { extendToolbar, onlyVisible } from './plugin';
@@ -2009,6 +2009,11 @@ export class Aurebesh {
     column.className = 'aurebesh-column-width';
     const percent = doc.createElement('span');
     percent.textContent = '%';
+    // where a table that is narrower than the text sits
+    const align = doc.createElement('select');
+    align.className = 'aurebesh-table-align';
+    align.setAttribute('aria-label', this.t('ui.tableAlign'));
+    for (const [value, key] of [['left', 'ui.left'], ['center', 'ui.center'], ['right', 'ui.right']]) align.add(new Option(this.t(key), value));
 
     const button = (label: string, run: () => void): HTMLButtonElement => {
       const b = doc.createElement('button');
@@ -2026,10 +2031,11 @@ export class Aurebesh {
       return b;
     };
     /** What the box showed: only what was changed is applied. */
-    let shown = { width: '', column: '' };
+    let shown = { width: '', column: '', align: 'left' };
     const apply = button(this.t('ui.apply'), () => {
       const now = width.value.trim() ? `${width.value.trim()}${unit.value}` : '';
       if (now !== shown.width) this.exec('tableWidth', now);
+      if (align.value !== shown.align) this.exec('tableAlign', align.value);
       if (!column.disabled && column.value.trim() && column.value.trim() !== shown.column) this.exec('colWidth', column.value.trim());
     });
     const full = button(this.t('ui.fullWidth'), () => this.exec('tableWidth', ''));
@@ -2045,7 +2051,9 @@ export class Aurebesh {
     const buttons = doc.createElement('div');
     buttons.className = 'aurebesh-width-buttons';
     buttons.append(apply, full, equal);
-    pop.append(row(this.t('ui.tableWidth'), width, unit), row(this.t('ui.columnWidth'), column, percent), buttons);
+    const alignRow = row(this.t('ui.tableAlign'), align);
+    alignRow.classList.add('aurebesh-width-align');
+    pop.append(row(this.t('ui.tableWidth'), width, unit), alignRow, row(this.t('ui.columnWidth'), column, percent), buttons);
 
     const toggle = this.makeButton(COMMANDS.tableWidth, () => {
       pop.hidden = !pop.hidden;
@@ -2058,7 +2066,8 @@ export class Aurebesh {
       column.disabled = col === null || col >= 100;
       column.value = col === null || col >= 100 ? '' : String(col);
       equal.disabled = column.disabled;
-      shown = { width: m ? `${m[1]}${m[2]}` : '', column: column.value };
+      align.value = tableAlign();
+      shown = { width: m ? `${m[1]}${m[2]}` : '', column: column.value, align: align.value };
       width.focus();
       width.select();
     });

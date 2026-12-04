@@ -13,7 +13,7 @@ import { setFontSize } from './fontsize';
 import { setCodeLanguage } from './codeblock';
 import type { InlineKind } from './clearformat';
 import { insertImage, insertVideo, insertVideoFile, setImageAlign, setImageAlt, setImageWidth } from './media';
-import { addColumn, addRow, canMerge, canMoveCurrent, canSplit, cellProperty, copyColumns, copyRows, deleteColumn, deleteRow, deleteTable, hasCaption, hasCopied, insertTable, mergeCells, moveCurrent, pasteColumns, pasteRows, setCellBorder, setCellProperty, setColumnWidth, setTableWidth, splitCell, toggleCaption, toggleCellProperty, toggleHeaderRow } from './table';
+import { addColumn, addRow, canMerge, canMoveCurrent, canSplit, cellProperty, copyColumns, copyRows, deleteColumn, deleteRow, deleteTable, hasCaption, hasCopied, insertTable, mergeCells, moveCurrent, pasteColumns, pasteRows, setCellBorder, setCellProperty, setColumnWidth, setTableAlign, setTableWidth, splitCell, toggleCaption, toggleCellProperty, toggleHeaderRow } from './table';
 
 /** Shown in a second toolbar row while the cursor is inside a table. */
 export const TABLE_TOOLS = ['tableHeader', 'tableRowAdd', 'tableColAdd', 'tableRowDel', 'tableColDel', 'tableRowCopy', 'tableRowPaste', 'tableColCopy', 'tableColPaste', 'tableRowUp', 'tableRowDown', 'tableColLeft', 'tableColRight', 'tableMerge', 'tableSplit', 'tableDel'];
@@ -258,6 +258,8 @@ export const COMMANDS: Record<string, CommandDef> = {
   tableDel: { name: 'tableDel', label: 'Delete table', title: 'Delete table', run: () => deleteTable() },
   /** The width of the table: run('600px'), run('80%'), run('') for the full width. The button opens a box with it and the width of the column. */
   tableWidth: { name: 'tableWidth', icon: 'fullWidth', label: 'Width', title: 'Table width', run: (width) => setTableWidth(width ?? '') },
+  /** Where a table narrower than the text sits: run('left'), run('center'), run('right'). In the box of the `tableWidth` button. */
+  tableAlign: { name: 'tableAlign', label: 'Alignment', title: 'Table alignment', run: (align) => setTableAlign(align ?? '') },
   /** The width of the column with the caret, in percent of the table: run('30'); run('') makes all columns the same width. */
   colWidth: { name: 'colWidth', label: 'Column width', title: 'Column width', run: (percent) => setColumnWidth(percent ?? '') },
   /** Cell properties: they work on the cells that are selected (or the one under the caret). The pickers are built by the editor. */

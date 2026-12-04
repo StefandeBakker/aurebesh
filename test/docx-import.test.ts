@@ -162,6 +162,11 @@ describe('a document of the exporter, read back', () => {
     expect(out.html.endsWith('</table>')).toBe(true);
   });
 
+  it('gives back the width of a table and where it sits', async () => {
+    const out = await fromDocx(await toDocxBytes('<table style="width: 60%; margin-left: auto; margin-right: auto"><tbody><tr><td>a</td><td>b</td></tr></tbody></table>'));
+    expect(out.html).toMatch(/<table style="width: 60%; margin-left: auto; margin-right: auto">/);
+  });
+
   it('gives back a table with merged cells, a picture, the colour and the size of the page', async () => {
     const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
     const html = `<p><span style="color: #ff0000">red</span> <img src="${png}" alt="a pixel" width="40"></p><table><tbody><tr><td colspan="2">wide</td></tr><tr><td rowspan="2">tall</td><td>x</td></tr><tr><td>y</td></tr></tbody></table>`;
@@ -287,6 +292,21 @@ describe('a document of a word processor', () => {
     expect(out.html).toContain('<td colspan="2">wide</td>');
     expect(out.html).toContain('<td style="background-color: #ffcc00; vertical-align: middle">x</td>');
     expect(out.html).toContain('<td rowspan="2">tall</td><td>y</td><td>z</td></tr><tr><td>y2</td><td>z2</td></tr>');
+  });
+
+  it('reads the width of a table, in percent of the text, and where it sits', async () => {
+    // the text of an A4 page with margins of 1440 twips: 11906 - 2 × 1440 = 9026 twips
+    const sect = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:left="1440" w:right="1440"/></w:sectPr>';
+    const tbl = (props: string, grid = 4513) =>
+      `<w:tbl><w:tblPr>${props}</w:tblPr><w:tblGrid><w:gridCol w:w="${grid}"/></w:tblGrid><w:tr><w:tc>${p('x')}</w:tc></w:tr></w:tbl>`;
+    const read = async (props: string, grid?: number) => (await fromDocx(docx({ body: tbl(props, grid), sect }))).html.match(/<table[^>]*>/)![0];
+    expect(await read('<w:tblW w:w="2500" w:type="pct"/>')).toBe('<table style="width: 50%">');
+    expect(await read('<w:tblW w:w="75%" w:type="pct"/>')).toBe('<table style="width: 75%">');
+    expect(await read('<w:tblW w:w="6769" w:type="dxa"/><w:jc w:val="center"/>')).toBe('<table style="width: 75%; margin-left: auto; margin-right: auto">');
+    expect(await read('<w:tblW w:w="0" w:type="auto"/><w:jc w:val="right"/>')).toBe('<table style="width: 50%; margin-left: auto">'); // from the columns
+    expect(await read('<w:tblW w:w="5000" w:type="pct"/>')).toBe('<table>'); // the full width
+    expect(await read('<w:tblW w:w="0" w:type="auto"/>', 9026)).toBe('<table>');
+    expect(await read('')).toBe('<table>'); // no width at all: the full width
   });
 
   it('puts the blocks of a cell with more than a paragraph in it, a list or a table in it', async () => {

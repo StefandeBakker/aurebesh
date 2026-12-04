@@ -161,6 +161,49 @@ test.describe('the width of a table and of a column', () => {
     await expect(table(page)).not.toHaveAttribute('style', /./);
   });
 
+  test('a narrower table sits on the left, in the middle or on the right', async ({ page }) => {
+    await open(page, TABLE);
+    const alignBox = form(page).locator('.aurebesh-table-align');
+    // the space beside the table inside the text box (the text has more padding on the side of the block handle)
+    const offsets = () =>
+      table(page).evaluate((t) => {
+        const c = t.closest('.aurebesh-content') as HTMLElement;
+        const style = getComputedStyle(c);
+        const box = c.getBoundingClientRect();
+        const r = t.getBoundingClientRect();
+        return { left: r.left - box.left - parseFloat(style.paddingLeft), right: box.right - parseFloat(style.paddingRight) - r.right };
+      });
+    await openBox(page);
+    await expect(alignBox).toHaveValue('left');
+    await widthBox(page).fill('50');
+    await alignBox.selectOption('center');
+    await form(page).getByRole('button', { name: 'Apply' }).click();
+    await expect(table(page)).toHaveAttribute('style', 'width: 50%; margin-left: auto; margin-right: auto;');
+    let o = await offsets();
+    expect(Math.abs(o.left - o.right)).toBeLessThan(2);
+
+    await openBox(page);
+    await expect(alignBox).toHaveValue('center');
+    await alignBox.selectOption('right');
+    await form(page).getByRole('button', { name: 'Apply' }).click();
+    await expect(table(page)).toHaveAttribute('style', 'width: 50%; margin-left: auto;');
+    o = await offsets();
+    expect(o.right).toBeLessThan(o.left);
+
+    await page.evaluate(() => (window as any).ed.instance.exec('tableAlign', 'left'));
+    await expect(table(page)).toHaveAttribute('style', 'width: 50%;');
+  });
+
+  test('moving a table is one step for undo', async ({ page }) => {
+    await open(page, TABLE.replace('<table>', '<table style="width: 50%">'));
+    await openBox(page);
+    await form(page).locator('.aurebesh-table-align').selectOption('center');
+    await form(page).getByRole('button', { name: 'Apply' }).click();
+    await expect(table(page)).toHaveAttribute('style', 'width: 50%; margin-left: auto; margin-right: auto;');
+    await undo(page);
+    await expect(table(page)).toHaveAttribute('style', /^width: 50%;?$/);
+  });
+
   test('from code: exec("tableWidth") and exec("colWidth")', async ({ page }) => {
     await open(page, TABLE);
     await content(page).locator('td', { hasText: /^c$/ }).click();

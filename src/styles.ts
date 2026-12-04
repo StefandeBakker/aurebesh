@@ -350,6 +350,8 @@ export const CSS = `
 .aurebesh-width-row{display:grid;grid-template-columns:1fr 70px 52px;align-items:center;gap:6px;font-size:13px}
 .aurebesh-width-row input,.aurebesh-width-row select{min-width:0;padding:4px 6px;border:1px solid var(--aurebesh-border,#d0d5dd);border-radius:4px;background:var(--aurebesh-bg,#fff);color:inherit;font:inherit;font-size:13px}
 .aurebesh-width-row input:disabled{opacity:.5}
+/* the alignment has a wider list: it takes the places of the number and the unit */
+.aurebesh-width-align select{grid-column:2/-1}
 .aurebesh-width-buttons{display:flex;flex-wrap:wrap;gap:6px}
 .aurebesh-width-buttons button:disabled{opacity:.5;cursor:default}
 .aurebesh-link-form select{min-width:0;padding:4px 6px;border:1px solid var(--aurebesh-border,#d0d5dd);border-radius:4px;background:var(--aurebesh-bg,#fff);color:inherit;font:inherit;font-size:13px}

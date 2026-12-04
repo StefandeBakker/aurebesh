@@ -6,7 +6,7 @@
  * the page of the document. What Word has no equivalent for (the language of a code block, columns of text) is left out.
  */
 import { DEFAULT_CALLOUTS } from './callouts';
-import { modelOf } from './table';
+import { modelOf, tableAlign } from './table';
 import { utf8, zip } from './zip';
 
 /** The page of the document, in millimetres. */
@@ -611,6 +611,7 @@ function table(el: HTMLTableElement, ctx: Context, pkg: Package): string {
   const px = /^([\d.]+)px$/.exec(el.style?.width ?? '');
   const width = pct ? (ctx.width * Math.min(100, Number(pct[1]))) / 100 : px ? Math.min(ctx.width, Number(px[1]) * 15) : ctx.width;
   const grid = parts.map((w) => Math.max(200, Math.round((w / total) * width)));
+  const align = tableAlign(el);
   const out: string[] = [];
   const caption = el.querySelector(':scope > caption');
   if (caption) out.push(paragraphOf(caption, { ...ctx, base: { ...ctx.base, i: true } }, pkg, { align: 'center', keepNext: true, after: 60 }));
@@ -618,6 +619,8 @@ function table(el: HTMLTableElement, ctx: Context, pkg: Package): string {
   let xml =
     '<w:tbl><w:tblPr>' +
     `<w:tblW w:w="${grid.reduce((a, b) => a + b, 0)}" w:type="dxa"/>${rtl ? '' : ''}` +
+    // a table narrower than the text: where it sits
+    (align === 'left' ? '' : `<w:jc w:val="${align}"/>`) +
     `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="${BORDER}"/>`).join('')}</w:tblBorders>` +
     '<w:tblLayout w:type="fixed"/>' +
     '<w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar>' +

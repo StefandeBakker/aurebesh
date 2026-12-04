@@ -273,6 +273,30 @@ export function setTableWidth(width: string): void {
   });
 }
 
+/** Where a table that is narrower than the text sits: 'left' (the default), 'center' or 'right'. */
+export type TableAlign = 'left' | 'center' | 'right';
+
+/** Where the table around the caret sits, from its margins ('left' when it has none). */
+export function tableAlign(table: HTMLTableElement | null = currentTable()): TableAlign {
+  if (!table || table.style.marginLeft !== 'auto') return 'left';
+  return table.style.marginRight === 'auto' ? 'center' : 'right';
+}
+
+/** Puts the table around the caret on the left, in the middle or on the right (as `margin-left` / `margin-right: auto`). One step for undo. */
+export function setTableAlign(align: string): void {
+  if (align && !['left', 'center', 'right'].includes(align)) throw new Error(`Aurebesh: "${align}" is not a table alignment. Use left, center or right.`);
+  const found = here();
+  if (!found) return;
+  editTable(found.table, (_model, copy) => {
+    copy.style.removeProperty('margin-left');
+    copy.style.removeProperty('margin-right');
+    if (align === 'center' || align === 'right') copy.style.marginLeft = 'auto';
+    if (align === 'center') copy.style.marginRight = 'auto';
+    if (!copy.getAttribute('style')?.trim()) copy.removeAttribute('style');
+    return [found.at.r, found.at.c];
+  });
+}
+
 /** The width of the column with the caret, in percent of the table (rounded to one decimal), or null outside a table. */
 export function columnWidth(): number | null {
   const found = here();
