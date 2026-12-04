@@ -5,7 +5,7 @@ import { applyMarkdown, takeFenceLanguage } from './markdown';
 import { shortcutFor, shortcutLabel } from './shortcuts';
 import { DEFAULT_COLORS, SAFE_COLOR } from './colors';
 import { CELL_TOOLS, COMMANDS, DEFAULT_QUICKBAR, DEFAULT_TOOLBAR, TABLE_TOOLS } from './commands';
-import { cellBorder, currentTable } from './table';
+import { cellBorder, columnWidth, currentTable, tableWidth } from './table';
 import { Sidebar } from './sidebar';
 import type { PanelDef } from './sidebar';
 import { extendToolbar, onlyVisible } from './plugin';
@@ -1957,6 +1957,7 @@ export class Aurebesh {
       tools.appendChild(this.buildCellBorder());
       tools.appendChild(this.buildColorPicker(COMMANDS.cellBorderColor, '', this.t('ui.defaultBorderColor')));
       for (const name of CELL_TOOLS) tools.appendChild(this.makeButton(COMMANDS[name]));
+      tools.appendChild(this.buildTableWidth());
       this.tableTools = tools;
       this.root.appendChild(tools);
       rovingToolbar(tools, () => this.content.focus());
@@ -1967,6 +1968,103 @@ export class Aurebesh {
     // the language of a code block: a row of its own while the caret is in one, unless the toolbar has the box itself
     if (commands.includes('codeblock') && !commands.includes('codeLanguage')) this.buildCodeTools();
     if (commands.includes('link')) this.buildLinkTools();
+  }
+
+  /** The width of the table and of the column with the caret: a button in the table tools with a small box. */
+  private buildTableWidth(): HTMLElement {
+    const doc = this.container.ownerDocument;
+    const wrap = doc.createElement('span');
+    wrap.className = 'aurebesh-table-picker';
+    const pop = doc.createElement('div');
+    pop.className = 'aurebesh-table-pop aurebesh-media-form aurebesh-width-form';
+    pop.hidden = true;
+
+    const number = (label: string, min: number, max: number): HTMLInputElement => {
+      const input = doc.createElement('input');
+      input.type = 'number';
+      input.min = String(min);
+      input.max = String(max);
+      input.step = 'any';
+      input.setAttribute('aria-label', label);
+      return input;
+    };
+    const row = (label: string, ...controls: HTMLElement[]): HTMLElement => {
+      const line = doc.createElement('label');
+      line.className = 'aurebesh-width-row';
+      const name = doc.createElement('span');
+      name.textContent = label;
+      line.append(name, ...controls);
+      return line;
+    };
+    // the table: px or a percentage of the text; empty is the full width
+    const width = number(this.t('ui.tableWidth'), 1, 4000);
+    width.className = 'aurebesh-table-width';
+    width.placeholder = '100';
+    const unit = doc.createElement('select');
+    unit.className = 'aurebesh-table-unit';
+    unit.setAttribute('aria-label', this.t('ui.unit'));
+    for (const value of ['%', 'px']) unit.add(new Option(value, value));
+    // the column with the caret, in percent of the table
+    const column = number(this.t('ui.columnWidth'), 5, 95);
+    column.className = 'aurebesh-column-width';
+    const percent = doc.createElement('span');
+    percent.textContent = '%';
+
+    const button = (label: string, run: () => void): HTMLButtonElement => {
+      const b = doc.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('mousedown', (e) => e.preventDefault());
+      b.addEventListener('click', () => {
+        try {
+          run();
+          pop.hidden = true;
+        } catch (err) {
+          this.fail(err);
+        }
+      });
+      return b;
+    };
+    /** What the box showed: only what was changed is applied. */
+    let shown = { width: '', column: '' };
+    const apply = button(this.t('ui.apply'), () => {
+      const now = width.value.trim() ? `${width.value.trim()}${unit.value}` : '';
+      if (now !== shown.width) this.exec('tableWidth', now);
+      if (!column.disabled && column.value.trim() && column.value.trim() !== shown.column) this.exec('colWidth', column.value.trim());
+    });
+    const full = button(this.t('ui.fullWidth'), () => this.exec('tableWidth', ''));
+    const equal = button(this.t('ui.equalColumns'), () => this.exec('colWidth', ''));
+    for (const input of [width, column]) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          apply.click();
+        }
+      });
+    }
+    const buttons = doc.createElement('div');
+    buttons.className = 'aurebesh-width-buttons';
+    buttons.append(apply, full, equal);
+    pop.append(row(this.t('ui.tableWidth'), width, unit), row(this.t('ui.columnWidth'), column, percent), buttons);
+
+    const toggle = this.makeButton(COMMANDS.tableWidth, () => {
+      pop.hidden = !pop.hidden;
+      if (pop.hidden) return;
+      const m = /^([\d.]+)(px|%)$/.exec(tableWidth());
+      width.value = m ? m[1] : '';
+      unit.value = m ? m[2] : '%';
+      const col = columnWidth();
+      // one column always has the width of the table
+      column.disabled = col === null || col >= 100;
+      column.value = col === null || col >= 100 ? '' : String(col);
+      equal.disabled = column.disabled;
+      shown = { width: m ? `${m[1]}${m[2]}` : '', column: column.value };
+      width.focus();
+      width.select();
+    });
+    this.closeOnOutside(wrap, pop, toggle);
+    wrap.append(toggle, pop);
+    return wrap;
   }
 
   /** The width of the border of the selected cells. */
@@ -3689,7 +3787,8 @@ export class Aurebesh {
     const sel = this.container.ownerDocument.getSelection();
     const inside = !!sel && sel.rangeCount > 0 && this.content.contains(sel.anchorNode);
     if (inside) this.lastRange = sel!.getRangeAt(0).cloneRange();
-    if (this.tableTools && !this.pointerHeld) this.tableTools.hidden = !(inside && currentTable());
+    // they stay while the focus is in them (a box of the table tools has a field)
+    if (this.tableTools && !this.pointerHeld) this.tableTools.hidden = !(inside && currentTable()) && !this.tableTools.contains(this.container.ownerDocument.activeElement);
     // the kinds that the selected text does not have cannot be taken away
     for (const { kind, style, button } of this.listOptions) button.setAttribute('aria-pressed', String(inside && currentListStyle(kind) === style));
     for (const { level, button } of this.headingOptions) button.setAttribute('aria-pressed', String(inside && (level === 'p' ? !this.commands.heading.isActive?.() : (this.commands[level].isActive?.() ?? false))));

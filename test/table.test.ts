@@ -49,6 +49,14 @@ describe('sanitizer and column widths', () => {
     );
   });
 
+  it('keeps the width of a table in px or percent, and nothing else', () => {
+    expect(sanitize('<table style="width: 600px; color: red"><tbody><tr><td>a</td></tr></tbody></table>')).toContain('<table style="width: 600px">');
+    expect(sanitize('<table style="width: 75.5%"><tbody><tr><td>a</td></tr></tbody></table>')).toContain('<table style="width: 75.5%">');
+    for (const width of ['451.3pt', '20em', '150%', '99999px', 'calc(100% - 1px)']) {
+      expect(sanitize(`<table style="width: ${width}"><tbody><tr><td>a</td></tr></tbody></table>`)).toContain('<table><tbody>');
+    }
+  });
+
   it('keeps colspan and rowspan but only plain numbers', () => {
     const out = sanitize('<table><tbody><tr><td colspan="2" rowspan="x">a</td></tr></tbody></table>');
     expect(out).toContain('colspan="2"');

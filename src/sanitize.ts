@@ -189,6 +189,8 @@ const STYLES_BY_TAG: Record<string, StyleRules> = {
   del: LINE_STYLES,
   /** Column widths, in percent: what dragging a column border sets. */
   col: { width: /^\d{1,3}(?:\.\d{1,2})?%$/ },
+  /** The width of a table: px, or a percentage of the text. */
+  table: { width: /^(?:\d{1,4}px|\d{1,2}(?:\.\d{1,2})?%|100%)$/ },
   aside: ASIDE_STYLES,
   span: SPAN_STYLES,
   img: IMG_STYLES,

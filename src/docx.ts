@@ -606,7 +606,11 @@ function table(el: HTMLTableElement, ctx: Context, pkg: Package): string {
   const fallback = known.length ? 100 / model.cols : 1;
   const parts = raw.map((w) => w || fallback);
   const total = parts.reduce((a, b) => a + b, 0);
-  const grid = parts.map((w) => Math.max(200, Math.round((w / total) * ctx.width)));
+  // the width of the table: a percentage of the text, or px (15 twips each), never wider than the text
+  const pct = /^([\d.]+)%$/.exec(el.style?.width ?? '');
+  const px = /^([\d.]+)px$/.exec(el.style?.width ?? '');
+  const width = pct ? (ctx.width * Math.min(100, Number(pct[1]))) / 100 : px ? Math.min(ctx.width, Number(px[1]) * 15) : ctx.width;
+  const grid = parts.map((w) => Math.max(200, Math.round((w / total) * width)));
   const out: string[] = [];
   const caption = el.querySelector(':scope > caption');
   if (caption) out.push(paragraphOf(caption, { ...ctx, base: { ...ctx.base, i: true } }, pkg, { align: 'center', keepNext: true, after: 60 }));
