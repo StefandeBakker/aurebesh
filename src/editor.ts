@@ -17,7 +17,8 @@ import type { CommandDef } from './commands';
 import { currentCodeLanguage, currentPre, handleCodeKey, insertCode, setCodeLanguage } from './codeblock';
 import { CODE_LANGUAGES, isKnownLanguage } from './languages';
 import { clearHighlights, highlightCode } from './highlight';
-import { canOpenLink, currentLink, normalizeLink, openLink } from './inline';
+import { canOpenLink, currentLink, normalizeLink, openLink, setLink } from './inline';
+import type { LinkOptions } from './inline';
 import { DEFAULT_LABELS, LANGUAGES, resolveLanguage } from './labels';
 import type { Labels } from './labels';
 import { mediaAt, mediaSize, pickMedia, pickedMedia, selectedImage, selectedMedia, setMediaSize } from './media';
@@ -1600,12 +1601,26 @@ export class Aurebesh {
       this.applyCallout(arg && arg !== 'none' ? arg : null);
       return;
     }
+    this.change(() => cmd.run(arg, extra), !!cmd.domEdit);
+  }
+
+  /**
+   * Adds a link at the selection, or changes the link the caret is in: the address, and optionally the text and where it opens
+   * (`target: '_blank'` for a new tab, `''` for the same one). An empty address removes the link. Throws for an address that is not safe.
+   */
+  setLink(url: string, options: LinkOptions = {}): void {
+    const href = normalizeLink(url);
+    this.change(() => setLink(href, options), true);
+  }
+
+  /** Runs a change of the text at the selection, with the caret put back first, and what follows every change. */
+  private change(run: () => void, domEdit: boolean): void {
     const hadFocus = this.content.ownerDocument.activeElement === this.content;
     this.content.focus();
     // Focusing from a popover input or the font select moves the caret to the start: put it back.
     if (!hadFocus) this.restoreSelection();
-    if (cmd.domEdit) this.blockHistory.run(() => cmd.run(arg, extra));
-    else cmd.run(arg, extra);
+    if (domEdit) this.blockHistory.run(run);
+    else run();
     this.tidyStyles();
     this.syncEmpty();
     this.emitChange();
@@ -3571,21 +3586,36 @@ export class Aurebesh {
     pop.className = 'aurebesh-table-pop aurebesh-media-form aurebesh-link-form';
     pop.hidden = true;
 
-    const input = doc.createElement('input');
-    input.type = 'text';
+    const field = (label: string): HTMLInputElement => {
+      const input = doc.createElement('input');
+      input.type = 'text';
+      input.placeholder = label;
+      input.setAttribute('aria-label', label);
+      return input;
+    };
+    const text = field(this.t('ui.linkText'));
+    text.className = 'aurebesh-link-text';
+    const input = field(this.t('ui.linkAddress'));
     input.inputMode = 'url';
-    input.placeholder = this.t('ui.linkAddress');
-    input.setAttribute('aria-label', this.t('ui.linkAddress'));
+    // where the link opens: the same tab or a new one (another target that a link has is added when the box opens)
+    const target = doc.createElement('select');
+    target.className = 'aurebesh-link-target';
+    target.title = this.t('ui.linkTarget');
+    target.setAttribute('aria-label', this.t('ui.linkTarget'));
+    for (const [value, key] of [['', 'ui.linkSameTab'], ['_blank', 'ui.linkNewTab']]) target.add(new Option(this.t(key), value));
     const apply = doc.createElement('button');
     apply.type = 'button';
     apply.textContent = this.t('ui.apply');
     const remove = doc.createElement('button');
     remove.type = 'button';
     remove.textContent = this.t('ui.removeLink');
+    /** The text as the box showed it: when it is not changed, the text stays as it is, with its formatting. */
+    let shownText = '';
 
     const run = (url: string) => {
       try {
-        this.exec('link', url);
+        if (url) this.setLink(url, { text: text.value === shownText ? undefined : text.value, target: target.value });
+        else this.exec('link', '');
         pop.hidden = true;
         this.updateToolbar();
       } catch (err) {
@@ -3593,21 +3623,17 @@ export class Aurebesh {
       }
     };
     apply.addEventListener('mousedown', (e) => e.preventDefault());
-    apply.addEventListener('click', () => {
-      try {
-        run(normalizeLink(input.value));
-      } catch (err) {
-        this.fail(err);
-      }
-    });
+    apply.addEventListener('click', () => run(input.value.trim()));
     remove.addEventListener('mousedown', (e) => e.preventDefault());
     remove.addEventListener('click', () => run(''));
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        apply.click();
-      }
-    });
+    for (const el of [text, input]) {
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          apply.click();
+        }
+      });
+    }
 
     const toggle = this.makeButton(cmd, () => {
       pop.hidden = !pop.hidden;
@@ -3617,13 +3643,24 @@ export class Aurebesh {
       this.formLink = existing;
       this.updateToolbar(); // the small popover on the link makes way for the form
       this.placeLinkTools();
+      const range = this.lastRange && this.content.contains(this.lastRange.startContainer) ? this.lastRange : null;
+      shownText = existing ? existing.textContent ?? '' : (range?.toString() ?? '');
+      text.value = shownText;
       input.value = existing?.getAttribute('href') ?? '';
+      const now = existing?.getAttribute('target') ?? '';
+      target.querySelector('option[data-other]')?.remove();
+      if (now && now !== '_blank') {
+        const other = new Option(now, now);
+        other.dataset.other = '';
+        target.add(other);
+      }
+      target.value = now;
       remove.hidden = !existing;
       input.focus();
       input.select();
     });
 
-    pop.append(input, apply, remove);
+    pop.append(text, input, target, apply, remove);
     this.linkForm = pop;
     this.closeOnOutside(wrap, pop, toggle);
     wrap.append(toggle, pop);

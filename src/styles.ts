@@ -342,9 +342,10 @@ export const CSS = `
 .aurebesh-content iframe{display:inline-block;vertical-align:top;max-width:100%;width:560px;aspect-ratio:16/9;margin:.5em 0;border:0;border-radius:4px;pointer-events:none}
 .aurebesh-media-form{display:flex;flex-direction:column;gap:6px;min-width:260px}
 .aurebesh-media-form input[type="url"],.aurebesh-media-form input[type="text"]{padding:5px 8px;border:1px solid var(--aurebesh-border,#d0d5dd);border-radius:4px;background:var(--aurebesh-bg,#fff);color:inherit;font:inherit;font-size:13px}
-/* the link box is one row, so that it stays small where it hangs on the text */
-.aurebesh-link-form{flex-direction:row;align-items:center;gap:4px;width:max-content;max-width:min(420px,calc(100vw - 24px))}
-.aurebesh-link-form input{flex:1 1 auto;min-width:160px}
+/* the link box stays small where it hangs on the text: the text and the address each on a row, then where it opens and the buttons */
+.aurebesh-link-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;width:min(340px,calc(100vw - 24px));min-width:0}
+.aurebesh-link-form input{grid-column:1/-1;min-width:0}
+.aurebesh-link-form select{min-width:0;padding:4px 6px;border:1px solid var(--aurebesh-border,#d0d5dd);border-radius:4px;background:var(--aurebesh-bg,#fff);color:inherit;font:inherit;font-size:13px}
 .aurebesh-media-form button{padding:5px 8px;border:1px solid var(--aurebesh-border,#d0d5dd);border-radius:4px;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:13px}
 .aurebesh-status{padding:5px 10px;border-top:1px solid var(--aurebesh-border,#d0d5dd);background:var(--aurebesh-toolbar-bg,#f8f9fb);font-size:12px}
 .aurebesh-status[hidden]{display:none}
