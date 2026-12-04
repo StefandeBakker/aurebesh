@@ -73,7 +73,7 @@ export const HEADLESS_CSS = `
 .aurebesh-fullscreen .aurebesh-stage{flex:1 1 auto;min-height:0;max-height:none!important;overflow:auto}
 .aurebesh-content{min-height:var(--aurebesh-min-height,150px);max-height:var(--aurebesh-max-height,none);overflow:auto;outline:0}
 .aurebesh-content.is-empty::before{content:attr(data-placeholder);position:absolute;pointer-events:none;opacity:.5}
-.aurebesh-content table{border-collapse:collapse;width:100%;table-layout:fixed}
+.aurebesh-content table{border-collapse:collapse;width:100%;max-width:100%;table-layout:fixed}
 .aurebesh-content td,.aurebesh-content th{min-width:30px}
 .aurebesh-content img,.aurebesh-content video{max-width:100%;height:auto}
 .aurebesh-content iframe{display:inline-block;vertical-align:top;max-width:100%;width:560px;aspect-ratio:16/9;border:0;pointer-events:none}
@@ -250,7 +250,7 @@ export const CSS = `
 .aurebesh-table-grid button{width:var(--aurebesh-cell,18px);height:var(--aurebesh-cell,18px);min-width:0;padding:0;border:1px solid var(--aurebesh-border,#d0d5dd);border-radius:0;background:transparent;cursor:pointer}
 .aurebesh-table-grid button.on{background:var(--aurebesh-accent,#2563eb);border-color:var(--aurebesh-accent,#2563eb)}
 .aurebesh-table-label{margin-top:6px;text-align:center;font-size:12px}
-.aurebesh-content table{border-collapse:collapse;margin:.5em 0;width:100%;table-layout:fixed}
+.aurebesh-content table{border-collapse:collapse;margin:.5em 0;width:100%;max-width:100%;table-layout:fixed}
 .aurebesh-content td,.aurebesh-content th{border:1px solid var(--aurebesh-border,#d0d5dd);padding:6px 8px;vertical-align:top;min-width:30px}
 .aurebesh-content th{background:var(--aurebesh-toolbar-bg,#f8f9fb);font-weight:600;text-align:start}
 .aurebesh-content.aurebesh-col-resize,.aurebesh-content.aurebesh-col-resize *{cursor:col-resize}
@@ -345,6 +345,15 @@ export const CSS = `
 /* the link box stays small where it hangs on the text: the text and the address each on a row, then where it opens and the buttons */
 .aurebesh-link-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;width:min(340px,calc(100vw - 24px));min-width:0}
 .aurebesh-link-form input{grid-column:1/-1;min-width:0}
+/* the width of a table and of a column: a name, a number, a unit on each row, the buttons under them */
+.aurebesh-width-form{min-width:0;width:min(300px,calc(100vw - 24px))}
+.aurebesh-width-row{display:grid;grid-template-columns:1fr 70px 52px;align-items:center;gap:6px;font-size:13px}
+.aurebesh-width-row input,.aurebesh-width-row select{min-width:0;padding:4px 6px;border:1px solid var(--aurebesh-border,#d0d5dd);border-radius:4px;background:var(--aurebesh-bg,#fff);color:inherit;font:inherit;font-size:13px}
+.aurebesh-width-row input:disabled{opacity:.5}
+/* the alignment has a wider list: it takes the places of the number and the unit */
+.aurebesh-width-align select{grid-column:2/-1}
+.aurebesh-width-buttons{display:flex;flex-wrap:wrap;gap:6px}
+.aurebesh-width-buttons button:disabled{opacity:.5;cursor:default}
 .aurebesh-link-form select{min-width:0;padding:4px 6px;border:1px solid var(--aurebesh-border,#d0d5dd);border-radius:4px;background:var(--aurebesh-bg,#fff);color:inherit;font:inherit;font-size:13px}
 .aurebesh-media-form button{padding:5px 8px;border:1px solid var(--aurebesh-border,#d0d5dd);border-radius:4px;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:13px}
 .aurebesh-status{padding:5px 10px;border-top:1px solid var(--aurebesh-border,#d0d5dd);background:var(--aurebesh-toolbar-bg,#f8f9fb);font-size:12px}

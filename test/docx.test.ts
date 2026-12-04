@@ -212,6 +212,28 @@ describe('tables and layouts', () => {
     assertOrder(document);
   });
 
+  it('gives a table the width it has: a percentage of the text, or px, never wider than the text', async () => {
+    const total = async (style: string) => {
+      const { document } = await FILES(`<table${style}><tbody><tr><td>a</td><td>b</td></tr></tbody></table>`);
+      return names(document, 'w:gridCol').reduce((a, g) => a + parseInt(g.getAttribute('w:w')!, 10), 0);
+    };
+    const full = await total('');
+    expect(Math.round(((await total(' style="width: 50%"')) / full) * 100)).toBe(50);
+    expect(await total(' style="width: 300px"')).toBe(4500); // 15 twips per px
+    expect(await total(' style="width: 4000px"')).toBe(full);
+  });
+
+  it('puts a table that is narrower than the text in the middle or on the right, as it is in the editor', async () => {
+    const jc = async (style: string) => {
+      const { document } = await FILES(`<table style="width: 50%${style}"><tbody><tr><td>a</td></tr></tbody></table>`);
+      assertOrder(document);
+      return names(document, 'w:jc').find((j) => j.parentElement?.tagName === 'w:tblPr')?.getAttribute('w:val') ?? null;
+    };
+    expect(await jc('')).toBeNull();
+    expect(await jc('; margin-left: auto; margin-right: auto')).toBe('center');
+    expect(await jc('; margin-left: auto')).toBe('right');
+  });
+
   it('has the borders of a cell, and none where they were taken away', async () => {
     const { document } = await FILES('<table><tbody><tr><td style="border: 3px solid #dc2626">a</td><td style="border: 0px solid transparent">b</td></tr></tbody></table>');
     const borders = names(document, 'w:tcBorders');

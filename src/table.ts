@@ -213,6 +213,124 @@ function adjustWidths(table: HTMLTableElement, before: number, change: { added?:
   else group.remove();
 }
 
+// ---- the width of the table and of a column ------------------------------------------------------------------
+
+/** The narrowest a table can be made (in px, and in percent of the text), and the widest in px. */
+const MIN_TABLE_PX = 50;
+const MAX_TABLE_PX = 4000;
+const MIN_TABLE_PERCENT = 10;
+/** The narrowest and widest a column can be made, in percent of the table (the narrowest is what dragging a border allows too). */
+const MIN_COLUMN = 5;
+const MAX_COLUMN = 95;
+
+const round = (n: number): number => Math.round(n * 100) / 100;
+
+/** Shares `total` over parts in the proportion of their `weights`, but none less than `min` (those get `min`, the others share the rest). */
+function share(weights: number[], total: number, min: number): number[] {
+  const out = weights.map(() => min);
+  const free = new Set(weights.keys());
+  for (let changed = true; changed && free.size; ) {
+    changed = false;
+    const left = total - min * (weights.length - free.size);
+    const sum = [...free].reduce((a, i) => a + weights[i], 0) || 1;
+    for (const i of free) {
+      out[i] = (weights[i] / sum) * left;
+      if (out[i] < min) {
+        out[i] = min;
+        free.delete(i);
+        changed = true;
+      }
+    }
+  }
+  return out;
+}
+
+/** The width of the table around the caret as it is written ('600px', '80%'), or '' when it has the full width. */
+export function tableWidth(): string {
+  return currentTable()?.style.width ?? '';
+}
+
+/**
+ * Sets the width of the table around the caret: '600px', '80%' (a plain number is px), or '' for the full width (also what 100% is).
+ * A width outside 50–4000px or 10–100% is taken to the nearest one. One step for undo; throws for a width that is not a width.
+ */
+export function setTableWidth(width: string): void {
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(px|%)?\s*$/.exec(width);
+  if (width.trim() && !m) throw new Error(`Aurebesh: "${width}" is not a table width. Use a number of px or a percentage.`);
+  const found = here();
+  if (!found) return;
+  let value = '';
+  if (m) {
+    const n = Number(m[1]);
+    if (m[2] === '%') value = n >= 100 ? '' : `${round(Math.max(MIN_TABLE_PERCENT, n))}%`;
+    else value = `${Math.round(Math.min(MAX_TABLE_PX, Math.max(MIN_TABLE_PX, n)))}px`;
+  }
+  editTable(found.table, (_model, copy) => {
+    if (value) copy.style.width = value;
+    else copy.style.removeProperty('width');
+    if (!copy.getAttribute('style')?.trim()) copy.removeAttribute('style');
+    return [found.at.r, found.at.c];
+  });
+}
+
+/** Where a table that is narrower than the text sits: 'left' (the default), 'center' or 'right'. */
+export type TableAlign = 'left' | 'center' | 'right';
+
+/** Where the table around the caret sits, from its margins ('left' when it has none). */
+export function tableAlign(table: HTMLTableElement | null = currentTable()): TableAlign {
+  if (!table || table.style.marginLeft !== 'auto') return 'left';
+  return table.style.marginRight === 'auto' ? 'center' : 'right';
+}
+
+/** Puts the table around the caret on the left, in the middle or on the right (as `margin-left` / `margin-right: auto`). One step for undo. */
+export function setTableAlign(align: string): void {
+  if (align && !['left', 'center', 'right'].includes(align)) throw new Error(`Aurebesh: "${align}" is not a table alignment. Use left, center or right.`);
+  const found = here();
+  if (!found) return;
+  editTable(found.table, (_model, copy) => {
+    copy.style.removeProperty('margin-left');
+    copy.style.removeProperty('margin-right');
+    if (align === 'center' || align === 'right') copy.style.marginLeft = 'auto';
+    if (align === 'center') copy.style.marginRight = 'auto';
+    if (!copy.getAttribute('style')?.trim()) copy.removeAttribute('style');
+    return [found.at.r, found.at.c];
+  });
+}
+
+/** The width of the column with the caret, in percent of the table (rounded to one decimal), or null outside a table. */
+export function columnWidth(): number | null {
+  const found = here();
+  if (!found) return null;
+  const count = modelOf(found.table).cols;
+  return Math.round(readWidths(found.table, count)[found.at.c] * 10) / 10;
+}
+
+/**
+ * Sets the width of the column with the caret, in percent of the table (5–95); the other columns share what is left, in the proportion
+ * they had. '' gives every column the same width again. A merged cell sets the first column it covers. One step for undo.
+ */
+export function setColumnWidth(percent: string): void {
+  const found = here();
+  if (!found) return;
+  const count = modelOf(found.table).cols;
+  const n = parseFloat(percent);
+  if (percent.trim() && !(n > 0)) throw new Error(`Aurebesh: "${percent}" is not a column width. Use a percentage of the table.`);
+  if (count < 2 && percent.trim()) return; // one column always has the width of the table
+  editTable(found.table, (_model, copy) => {
+    if (!percent.trim()) {
+      copy.querySelector(':scope > colgroup')?.remove();
+      return [found.at.r, found.at.c];
+    }
+    const widths = readWidths(found.table, count).map((w) => Math.max(MIN_COLUMN, w));
+    // so wide that every other column still has the narrowest width a column can have
+    const width = Math.min(MAX_COLUMN, 100 - MIN_COLUMN * (count - 1), Math.max(MIN_COLUMN, n));
+    const rest = share(widths.filter((_, i) => i !== found.at.c), 100 - width, MIN_COLUMN);
+    rest.splice(found.at.c, 0, width);
+    writeWidths(copy, rest);
+    return [found.at.r, found.at.c];
+  });
+}
+
 // ---- editing ----------------------------------------------------------------------------------------------
 
 /**

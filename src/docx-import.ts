@@ -113,6 +113,8 @@ interface Context {
   imageBytes: number;
   skippedImages: number;
   boxes: string[];
+  /** The width of the text on the page (without the margins), in twips: what the width of a table is a part of. */
+  textWidth: number;
 }
 
 function readStyles(root: Element | null): { styles: Map<string, Style>; baseSize: number | null; baseFont: string | null } {
@@ -698,6 +700,29 @@ interface Cell {
   rows: number;
 }
 
+/**
+ * The width of a table and where it sits, as the style of the <table>: a percentage of the text (from `tblW`, or the columns when it
+ * says 'auto'), and auto margins for `jc`. Nothing for a table that is (nearly) as wide as the text, or that has no `tblW`.
+ */
+function tableLook(ctx: Context, tbl: Element, grid: number): string {
+  const tblPr = child(tbl, 'tblPr');
+  const tblW = child(tblPr, 'tblW');
+  const type = attr(tblW, 'type');
+  const w = attr(tblW, 'w') ?? '';
+  let percent = 0;
+  // pct is in fiftieths of a percent (5000 is 100%), or written with a % sign
+  if (type === 'pct') percent = w.endsWith('%') ? parseFloat(w) : Number(w) / 50;
+  else if (type === 'dxa' && Number(w) > 0) percent = (Number(w) / ctx.textWidth) * 100;
+  // 'auto' (what Word writes for a table that fits its columns): as wide as the columns are; without a tblW, the full width as before
+  else if (type === 'auto' && grid > 0) percent = (grid / ctx.textWidth) * 100;
+  const style: string[] = [];
+  if (percent >= 10 && percent < 98) style.push(`width: ${Math.round(percent * 10) / 10}%`);
+  const jc = attr(child(tblPr, 'jc'), 'val');
+  if (jc === 'center') style.push('margin-left: auto', 'margin-right: auto');
+  else if (jc === 'right' || jc === 'end') style.push('margin-left: auto');
+  return style.join('; ');
+}
+
 function table(ctx: Context, tbl: Element): string {
   const grid = childrenOf(child(tbl, 'tblGrid'), 'gridCol').map((g) => Number(attr(g, 'w') ?? 0));
   const rows: Cell[][] = [];
@@ -761,7 +786,8 @@ function table(ctx: Context, tbl: Element): string {
       return `<tr>${tds}</tr>`;
     })
     .join('');
-  return rows.length ? `<table>${cols}<tbody>${body}</tbody></table>` : '';
+  const look = tableLook(ctx, tbl, total);
+  return rows.length ? `<table${look ? ` style="${look}"` : ''}>${cols}<tbody>${body}</tbody></table>` : '';
 }
 
 // ---- the comments ---------------------------------------------------------------------------------------
@@ -854,6 +880,13 @@ export async function fromDocx(input: Blob | ArrayBuffer | Uint8Array, options: 
   if (!root || !body) throw new Error('This is not a Word document that can be read');
 
   const { styles, baseSize, baseFont } = readStyles(parseXml(files.get('word/styles.xml')));
+  const sect = child(body, 'sectPr');
+  const size = child(sect, 'pgSz');
+  const margin = child(sect, 'pgMar');
+  const width = Number(attr(size, 'w') ?? 0);
+  const height = Number(attr(size, 'h') ?? 0);
+  // A4 with margins of 2.5 cm when the document does not say
+  const textWidth = (width || 11906) - Number(attr(margin, 'left') ?? 1418) - Number(attr(margin, 'right') ?? 1418);
   const ctx: Context = {
     styles,
     numbering: readNumbering(parseXml(files.get('word/numbering.xml'))),
@@ -871,6 +904,7 @@ export async function fromDocx(input: Blob | ArrayBuffer | Uint8Array, options: 
     imageBytes: 0,
     skippedImages: 0,
     boxes: [],
+    textWidth: textWidth > 0 ? textWidth : 9070,
   };
   const read = readComments(ctx, files);
   ctx.threadOf = read.threadOf;
@@ -881,11 +915,6 @@ export async function fromDocx(input: Blob | ArrayBuffer | Uint8Array, options: 
   const comments = read.threads.filter((t) => ctx.usedThreads.has(t.id));
   if (ctx.skippedImages) ctx.warnings.add(`${ctx.skippedImages} picture${ctx.skippedImages > 1 ? 's' : ''} could not be imported (a format that a browser does not show, or too large).`);
 
-  const sect = child(body, 'sectPr');
-  const size = child(sect, 'pgSz');
-  const margin = child(sect, 'pgMar');
-  const width = Number(attr(size, 'w') ?? 0);
-  const height = Number(attr(size, 'h') ?? 0);
   const page = width > 0 && height > 0 ? { width: mm(width), height: mm(height), margin: mm(Number(attr(margin, 'left') ?? 1134)) } : undefined;
 
   const core = parseXml(files.get('docProps/core.xml'));
