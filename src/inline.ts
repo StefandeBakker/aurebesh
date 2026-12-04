@@ -40,10 +40,29 @@ export function normalizeLink(input: string): string {
   return url;
 }
 
-/** Sets, changes or (with an empty url) removes a link at the selection. */
-export function setLink(url: string): void {
+export interface LinkOptions {
+  /** The text of the link. Left out (or the text that is there already): the text stays as it is, with its formatting. */
+  text?: string;
+  /** Where the link opens: `'_blank'` is a new tab, `''` the same one. Left out: a link keeps the target it has. */
+  target?: string;
+}
+
+/** The text that a link shows when it gets no text of its own: the address, without `mailto:` or `tel:`. */
+const addressText = (url: string): string => url.replace(/^mailto:|^tel:/i, '');
+
+/** Sets the target of a link; a new tab gets `rel="noopener noreferrer"`, so the page it opens cannot reach back. */
+function setTarget(a: HTMLAnchorElement, target: string | undefined): void {
+  if (target === undefined) return;
+  if (target) a.setAttribute('target', target);
+  else a.removeAttribute('target');
+  if (target === '_blank') a.setAttribute('rel', 'noopener noreferrer');
+  else a.removeAttribute('rel');
+}
+
+/** Sets, changes or (with an empty url) removes a link at the selection, with its text and where it opens (see `LinkOptions`). */
+export function setLink(url: string, { text, target }: LinkOptions = {}): void {
   const sel = document.getSelection();
-  if (!sel) return;
+  if (!sel || !sel.rangeCount) return;
   const existing = currentLink();
   if (existing && sel.isCollapsed) {
     // Caret inside a link: act on the whole link.
@@ -56,15 +75,34 @@ export function setLink(url: string): void {
     document.execCommand('unlink');
     return;
   }
-  if (sel.isCollapsed) {
-    // Nothing selected and no link here: insert the address itself as the link text.
+  const range = sel.getRangeAt(0);
+  if (existing && existing.contains(range.commonAncestorContainer)) {
+    // A link that is there: change it in place, and its text only when that is another one (so the formatting in it stays).
+    existing.setAttribute('href', url);
+    setTarget(existing, target);
+    if (text !== undefined && text !== existing.textContent) existing.textContent = text || addressText(url);
+    range.selectNodeContents(existing);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    return;
+  }
+  if (sel.isCollapsed || (text !== undefined && text !== sel.toString())) {
+    // Nothing selected, or a text of its own: a new link with that text (the address when there is none) instead of the selection.
     const a = document.createElement('a');
     a.setAttribute('href', url);
-    a.textContent = url.replace(/^mailto:|^tel:/i, '');
+    setTarget(a, target);
+    a.textContent = text || (sel.isCollapsed ? addressText(url) : sel.toString());
     document.execCommand('insertHTML', false, a.outerHTML);
     return;
   }
   document.execCommand('createLink', false, url);
+  if (target === undefined) return;
+  // the links that createLink made (one per block the selection reaches)
+  const root = (range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE ? (range.commonAncestorContainer as Element) : range.commonAncestorContainer.parentElement)?.closest(ROOT);
+  const now = sel.rangeCount ? sel.getRangeAt(0) : range;
+  root?.querySelectorAll<HTMLAnchorElement>('a').forEach((a) => {
+    if (a.getAttribute('href') === url && now.intersectsNode(a)) setTarget(a, target);
+  });
 }
 
 export const isInlineCode = (): boolean => {

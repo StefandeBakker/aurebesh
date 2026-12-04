@@ -148,7 +148,7 @@ export const COMMANDS: Record<string, CommandDef> = {
   ltr: { name: 'ltr', icon: 'ltr', label: '¶→', title: 'Left to right', run: () => setDirection('ltr'), isActive: () => currentDirection() === 'ltr' },
   rtl: { name: 'rtl', icon: 'rtl', label: '←¶', title: 'Right to left', run: () => setDirection('rtl'), isActive: () => currentDirection() === 'rtl' },
   /** run(url): set or change the link; an empty url removes it. */
-  link: { name: 'link', icon: 'link', label: 'Link', title: 'Link', run: (url) => setLink(url ?? ''), isActive: () => !!currentLink() },
+  link: { name: 'link', icon: 'link', label: 'Link', title: 'Link', run: (url) => setLink(url ?? ''), isActive: () => !!currentLink(), domEdit: true },
   font: {
     name: 'font',
     label: 'Font',

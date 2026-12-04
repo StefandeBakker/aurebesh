@@ -927,6 +927,14 @@ Ctrl/Cmd+click opens a link directly, and in a read-only editor a plain click do
 and only `http(s):`, `mailto:`, `tel:` and site paths are opened (never `javascript:`; `#anchors` aren't opened either). The texts can be changed with the `labels` option
 (`ui.openLink`, `ui.editLink`, `ui.removeLink`).
 
+**The link box** has the text of the link, its address and where it opens:
+
+- **Text to show** is filled in with the selected text, or the text of the link being edited. Leave it as it is and the text keeps its formatting (a bold word stays bold); type another and that replaces it. With nothing selected the text becomes the link; left empty, the address is the text.
+- **Open in**: *Same tab* (no `target`) or *New tab* (`target="_blank"`, always with `rel="noopener noreferrer"`). A link with another target (say `_top`) keeps it, and the box shows it.
+- Enter in either field applies; **Remove link** takes the link away.
+
+From code: `editor.setLink(url, { text, target })` does the same at the selection, or on the link the caret is in. `text` and `target` are optional: left out, a link keeps what it has. An empty `url` removes the link, and an address that is not safe throws. `exec('link', url)` still changes only the address. Both are one step for undo. The texts of the box: `ui.linkText`, `ui.linkAddress`, `ui.linkTarget`, `ui.linkSameTab` and `ui.linkNewTab`.
+
 ## Accessibility
 
 The editing area is a labelled `textbox` and the toolbar a labelled `toolbar` (one tab stop; Left/Right/Home/End move between

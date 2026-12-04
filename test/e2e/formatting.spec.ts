@@ -1,5 +1,5 @@
 import { test } from '@playwright/test';
-import { button, content, expect, html, open, selectAll, setHtml, type } from './helpers';
+import { button, caretToEnd, content, expect, html, open, selectAll, setHtml, type, undo } from './helpers';
 
 test.describe('formatting', () => {
   test('bold from the toolbar', async ({ page }) => {
@@ -75,6 +75,95 @@ test.describe('formatting', () => {
     await expect(field).toHaveValue('https://example.com');
     await page.getByRole('button', { name: 'Remove link' }).click();
     expect(await html(page)).not.toContain('<a');
+  });
+
+  test.describe('link text and target', () => {
+    const address = (page: import('@playwright/test').Page) => page.locator('.aurebesh-link-form input[inputmode="url"]');
+    const text = (page: import('@playwright/test').Page) => page.locator('.aurebesh-link-form .aurebesh-link-text');
+    const target = (page: import('@playwright/test').Page) => page.locator('.aurebesh-link-form select.aurebesh-link-target');
+
+    test('at the caret: a link with a text of its own that opens in a new tab', async ({ page }) => {
+      await open(page, '<p>see </p>');
+      await caretToEnd(page);
+      await button(page, 'Link').click();
+      await expect(text(page)).toHaveValue('');
+      await expect(target(page)).toHaveValue('');
+      await text(page).fill('the docs');
+      await address(page).fill('example.com');
+      await target(page).selectOption('_blank');
+      await address(page).press('Enter');
+      const a = content(page).locator('a');
+      await expect(a).toHaveText('the docs');
+      await expect(a).toHaveAttribute('href', 'https://example.com');
+      await expect(a).toHaveAttribute('target', '_blank');
+      await expect(a).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
+    test('selected text is the text in the box; left as it is, the formatting in it stays', async ({ page }) => {
+      await open(page, '<p><b>bold</b> word</p>');
+      await selectAll(page);
+      await button(page, 'Link').click();
+      await expect(text(page)).toHaveValue('bold word');
+      await address(page).fill('https://example.com/');
+      await address(page).press('Enter');
+      expect(await html(page)).toContain('<b>bold</b>');
+      await expect(content(page).locator('a').first()).not.toHaveAttribute('target', /./);
+    });
+
+    test('another text replaces the selection', async ({ page }) => {
+      await open(page, '<p>plain words</p>');
+      await selectAll(page);
+      await button(page, 'Link').click();
+      await text(page).fill('other words');
+      await address(page).fill('https://example.com/');
+      await text(page).press('Enter');
+      expect(await html(page)).toContain('<a href="https://example.com/">other words</a>');
+    });
+
+    test('editing a link: the text and the target are filled in, and both can be changed', async ({ page }) => {
+      await open(page, '<p>see <a href="https://example.com/" target="_blank" rel="noopener noreferrer">the link</a> here</p>');
+      await content(page).locator('a').click();
+      await button(page, 'Link').click();
+      await expect(text(page)).toHaveValue('the link');
+      await expect(address(page)).toHaveValue('https://example.com/');
+      await expect(target(page)).toHaveValue('_blank');
+      await text(page).fill('a new name');
+      await target(page).selectOption('');
+      await address(page).press('Enter');
+      const a = content(page).locator('a');
+      await expect(a).toHaveText('a new name');
+      await expect(a).not.toHaveAttribute('target', /./);
+      await expect(a).not.toHaveAttribute('rel', /./);
+      expect(await html(page)).toContain('see <a href="https://example.com/">a new name</a> here');
+    });
+
+    test('changing only the address keeps the text and its formatting, and undo takes the change back', async ({ page }) => {
+      const before = '<p>see <a href="https://example.com/" target="_blank" rel="noopener noreferrer"><b>the</b> link</a></p>';
+      await open(page, before);
+      await content(page).locator('b').click();
+      await button(page, 'Link').click();
+      await address(page).fill('https://example.org/');
+      await address(page).press('Enter');
+      expect(await html(page)).toContain('<a href="https://example.org/" target="_blank" rel="noopener noreferrer"><b>the</b> link</a>');
+      await undo(page);
+      expect(await html(page)).toBe(before);
+    });
+
+    test('a target of another kind is kept and shown', async ({ page }) => {
+      await open(page, '<p><a href="https://example.com/" target="_top">top</a></p>');
+      await content(page).locator('a').click();
+      await button(page, 'Link').click();
+      await expect(target(page)).toHaveValue('_top');
+    });
+
+    test('from code: setLink(url, { text, target })', async ({ page }) => {
+      await open(page, '<p>x</p>');
+      await caretToEnd(page);
+      await page.evaluate(() => (window as any).ed.instance.setLink('example.com', { text: 'site', target: '_blank' }));
+      await expect(content(page).locator('a')).toHaveAttribute('target', '_blank');
+      await expect(content(page).locator('a')).toHaveText('site');
+      await expect(page.evaluate(() => (window as any).ed.instance.setLink('javascript:alert(1)'))).rejects.toThrow(/Unsupported link/);
+    });
   });
 
   test('link popover refuses unsafe addresses and shows why', async ({ page }) => {
